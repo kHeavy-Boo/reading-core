@@ -15,7 +15,7 @@ spoken = correct_text("夜の人気のない山道。", "MISREAD_WORDS.md")
 
 辞書の適用条件は対象語を含む文字列、または全般適用の `*` です。複数出現、文脈条件、無効登録語に対応します。AIによる意味理解は行いません。
 
-`basic_dictionary.py` は別途用意したSQLite基本辞書を読み取り専用で検索し、登録候補を選択する部品です。基本辞書は同梱しておらず、検索結果は自動適用されません。辞書管理UI・保存APIの移植は未完了です。
+`basic_dictionary.py` は別途用意したSQLite基本辞書を読み取り専用で検索し、登録候補を選択する部品です。基本辞書は同梱しておらず、検索結果は自動適用されません。辞書管理は `dictionary.py` の `Dictionary` を利用できます。画面やHTTP APIは利用者側で組み込みます。
 
 ## 検証
 
@@ -25,7 +25,25 @@ python -m unittest discover -v
 
 GitHub Actionsで既存・追加テストの成功を確認済みです。実音声および他のTTSとの接続はV2では未検証です。
 
-以下は既存のVOICEVOX接続例（V1互換経路）です。汎用読み補正との統合は開発中であり、VOICEVOXは汎用部品の必須条件ではありません。
+## 辞書管理
+
+```python
+from dictionary import Dictionary
+
+d = Dictionary("MISREAD_WORDS.md")
+d.register("試験", "しけん")
+rules = d.list()
+# d.edit(target, word, reading, condition)
+# d.toggle(target)
+# d.delete(target)
+# d.import_text(markdown_text)
+# d.export()
+# d.register_selected([("実験", "じっけん")])
+```
+
+対象行は list() が返す4項目のタプルで指定します。インポートは競合時に中止し、追加時はバックアップを作成します。保存は原子的に置換します。
+
+以下は汎用読み補正を利用するVOICEVOX接続例です。VOICEVOXは汎用部品の必須条件ではありません。
 
 ---
 
@@ -105,10 +123,10 @@ python --version
 ### 4. コードの基本テストを実行する
 
 ```powershell
-python -m unittest -v test_stage2_bridge.py
+python -m unittest discover -v
 ```
 
-**成功の目安：** 最後に `Ran 24 tests` と `OK` が表示されます。これは模擬VOICEVOXによるプログラムのテストで、**まだ音声は生成しません**。
+**成功の目安：** 最後に `OK` が表示されます。これは模擬VOICEVOXによるプログラムのテストで、**まだ音声は生成しません**。
 
 ### 5. VOICEVOXを起動し、実際にWAVを作る
 
