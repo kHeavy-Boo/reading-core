@@ -114,11 +114,11 @@ class Stage2Tests(unittest.TestCase):
         self.set_md(['| 人気 | にんき | * | 既定 |',
                      '| 人気 | ひとけ | 人気のない | 文脈 |'])
         rules = registered_readings('人気のない山道。', self.md_path)
-        self.assertEqual(rules, [ReadingCorrection('人気', 'ひとけ')])
+        self.assertEqual(rules, [ReadingCorrection('人気', 'ひとけ', '人気のない')])
 
-    def test_17_repeated_word_skipped(self):
+    def test_17_repeated_word_selected(self):
         self.set_md(['| 安定性 | あんていせい | * | 訂正 |'])
-        self.assertEqual(registered_readings('安定性と安定性', self.md_path), [])
+        self.assertEqual(registered_readings('安定性と安定性', self.md_path), [ReadingCorrection('安定性', 'あんていせい')])
 
     def test_18_compound_kanji_not_replaced(self):
         self.set_md(['| 生物 | なまもの | 生物は冷蔵庫 | 例文 |'])
