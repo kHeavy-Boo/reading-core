@@ -1,4 +1,35 @@
-# Reading Core — 日本語音声の読み間違いを減らす開発用部品
+# 汎用型 Reading Core V2 — 育てる辞書
+
+Reading Coreは、開発者が自分のAIを使って既存のソフトウェアへ組み込むためのPython製の技術部品です。完成アプリではありません。利用方法や接続先は利用者が自由に決められます。
+
+## 汎用読み補正
+
+`reading_core.py` は特定のTTSに依存せず、登録辞書に従って音声合成用の文章を返します。原文は変更しません。
+
+```python
+from reading_core import correct_text
+
+spoken = correct_text("夜の人気のない山道。", "MISREAD_WORDS.md")
+# spoken を利用者のTTSへ渡す
+```
+
+辞書の適用条件は対象語を含む文字列、または全般適用の `*` です。複数出現、文脈条件、無効登録語に対応します。AIによる意味理解は行いません。
+
+`basic_dictionary.py` は別途用意したSQLite基本辞書を読み取り専用で検索し、登録候補を選択する部品です。基本辞書は同梱しておらず、検索結果は自動適用されません。辞書管理UI・保存APIの移植は未完了です。
+
+## 検証
+
+```powershell
+python -m unittest discover -v
+```
+
+GitHub Actionsで既存・追加テストの成功を確認済みです。実音声および他のTTSとの接続はV2では未検証です。
+
+以下は既存のVOICEVOX接続例（V1互換経路）です。汎用読み補正との統合は開発中であり、VOICEVOXは汎用部品の必須条件ではありません。
+
+---
+
+## 既存のVOICEVOX接続例
 
 **Reading Coreは、開発者が自分のソフトに組み込むためのPython製の部品です。** 動画ナレーションや日本語読み上げで、指定された漢字の読み方をVOICEVOXの音声合成に反映します。
 
