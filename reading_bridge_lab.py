@@ -53,6 +53,7 @@ class ReadingBridgeLab:
                     external = None
                     raise ValueError('external cue must match exactly once')
             except ValueError as err:
+                external = None
                 mode, note = 'fallback_original', str(err)
 
         corrections = list(md_corrections)
