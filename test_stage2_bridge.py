@@ -1,4 +1,4 @@
-"""24 independent local tests. No Ollama or live VOICEVOX required."""
+"""Independent local tests. No Ollama or live VOICEVOX required."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -162,6 +162,22 @@ class Stage2Tests(unittest.TestCase):
         report = self.lab.process({'text': '安定性が大事。'})
         self.assertEqual(report['mode'], 'original')
         self.assertIn('MD lookup skipped', report['note'])
+
+    def test_invalid_external_never_reaches_engine(self):
+        report = self.lab.process({'text': '人気の商品。',
+                                   'readings': [{'word': '人気', 'reading': 'カタカナ'}]})
+        self.assertEqual(report['mode'], 'fallback_original')
+        self.mock_engine.corrected_query.assert_not_called()
+        self.mock_engine.corrected_query_many.assert_not_called()
+
+    def test_invalid_external_preserves_valid_md(self):
+        self.set_md(['| 安定性 | あんていせい | * | 訂正 |'])
+        report = self.lab.process({'text': '安定性と人気。',
+                                   'readings': [{'word': '人気', 'reading': 'カタカナ'}]})
+        self.assertEqual(report['mode'], 'md_corrected')
+        self.assertEqual(self.mock_engine.corrected_query.call_args.args[1],
+                         ReadingCorrection('安定性', 'あんていせい'))
+        self.mock_engine.corrected_query_many.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
