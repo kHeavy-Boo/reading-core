@@ -23,7 +23,16 @@ spoken = correct_text("夜の人気のない山道。", "MISREAD_WORDS.md")
 python -m unittest discover -v
 ```
 
-GitHub Actionsで既存・追加テストの成功を確認済みです。実音声および他のTTSとの接続はV2では未検証です。
+- 単体・回帰テスト：39件すべて成功（ローカルおよび [GitHub Actions](https://github.com/kHeavy-Boo/reading-core/actions/runs/50797020238)）。
+- VOICEVOX実機検証（Windows、2026年12月21日）：誤読補正3件すべてでWAV生成・JSONレポート・利用者による試聴結果が一致しました。
+
+| 対象語 | 補正前 | 補正後 | 実機試聴 |
+| --- | --- | --- | --- |
+| 人気 | にんき | ひとけ | 成功 |
+| 生物 | せいぶつ | なまもの | 成功 |
+| 市場 | しじょう | いちば | 成功 |
+
+通常読み上げ（補正なし）の実機試聴結果は未確認です。他のTTSとの実機接続も未検証です。
 
 ## 辞書管理
 
