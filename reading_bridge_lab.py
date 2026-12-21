@@ -4,7 +4,8 @@ import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from reading_engine import READING_MD, ReadingCorrection, ReadingEngine, registered_readings
+from reading_engine import ReadingEngine
+from reading_core import READING_MD, ReadingCorrection, registered_readings, correction_spans
 
 OUTPUT = Path(__file__).parent / 'reading_bridge_audio_test'
 
@@ -48,6 +49,9 @@ class ReadingBridgeLab:
                 if not isinstance(word, str) or not isinstance(reading, str):
                     raise ValueError('instruction must use strings')
                 external = ReadingCorrection(word, reading)
+                if text.count(word) != 1 or not correction_spans(text, external):
+                    external = None
+                    raise ValueError('external cue must match exactly once')
             except ValueError as err:
                 mode, note = 'fallback_original', str(err)
 
