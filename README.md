@@ -1,10 +1,10 @@
 # 汎用型 Reading Core V2 — 育てる辞書
 
-Reading Coreは、開発者が自分のAIを使って既存のソフトウェアへ組み込むためのPython製の技術部品です。完成アプリではありません。**特定のAI・TTS（音声合成エンジン）に依存しません。** 利用者は自身のAIと任意のTTSを選び、自由に組み込めます。 ご自身の利用環境に合わせてコードを修正し、ご利用ください。VOICEVOXは接続例であり、他のTTSとの実接続は未検証です。
+Reading Coreは、開発者が既存のソフトウェアへ組み込むためのPython製の技術部品です。AIは必須ではなく、辞書だけで読み補正できます。完成アプリではありません。**特定のAI・TTS（音声合成エンジン）に依存しません。** 利用者は自身のAIと任意のTTSを選び、自由に組み込めます。 ご自身の利用環境に合わせてコードを修正し、ご利用ください。VOICEVOXは接続例であり、他のTTSとの実接続は未検証です。
 
 ## 育てる辞書 — Lv.0から始めよう
 
-Reading Coreは、ユーザー辞書が空のLv.0から始まります。必要な語句と読み方を登録することで、自分の利用環境に合った辞書へと成長し、レベルが上がっていきます。
+利用者は空のユーザー辞書（Lv.0）から始められます。同梱の `MISREAD_WORDS.md` は検証用の登録例を含むため、空の辞書を使う場合は後述の `Dictionary.initialize()` で別ファイルを作成してください。必要な語句と読み方を登録することで、自分の利用環境に合った辞書へと成長し、レベルが上がっていきます。
 
 ニュースを読む人、小説を読む人、AIとの会話を楽しむ人では、登場する言葉や使われる言い回しが異なります。当然、使わない言葉もあれば、TTSが正しく読めるため登録する必要のない言葉もあります。
 
@@ -58,7 +58,7 @@ spoken = correct_text("夜の人気のない山道。", "MISREAD_WORDS.md")
 python -m unittest discover -v
 ```
 
-- 単体・回帰テスト：39件すべて成功（ローカルおよび [GitHub Actions](https://github.com/kHeavy-Boo/reading-core/actions/runs/50797020238)）。
+- 単体・回帰テスト：47件成功（2026年12月27日、ローカル、模擬VOICEVOXを含む）。従来39件の [GitHub Actions](https://github.com/kHeavy-Boo/reading-core/actions/runs/50797020238) は過去の結果です。今回の実音声試験は未実施です。
 - VOICEVOX実機検証（Windows、2026年12月21日）：誤読補正3件すべてでWAV生成・JSONレポート・利用者による試聴結果が一致しました。
 
 | 対象語 | 補正前 | 補正後 | 実機試聴 |
@@ -74,9 +74,12 @@ python -m unittest discover -v
 ```python
 from dictionary import Dictionary
 
-d = Dictionary("MISREAD_WORDS.md")
+d = Dictionary("my_words.md")
+d.initialize()  # 空の辞書を新規作成。既存ファイルは変更しない。
 d.register("試験", "しけん")
 rules = d.list()
+# d.search("試験")
+# d.preview("試験を受ける")
 # d.edit(target, word, reading, condition)
 # d.toggle(target)
 # d.delete(target)
@@ -86,6 +89,22 @@ rules = d.list()
 ```
 
 対象行は list() が返す4項目のタプルで指定します。インポートは競合時に中止し、インポートで新規行を追加する場合はバックアップを作成します。保存は原子的に置換します。
+
+### 基本辞書の候補検索と選択登録
+
+```python
+# 外部SQLite辞書を読み取り専用で検索する
+results, more = d.search_basic("basic_dictionary.sqlite3", "誤")
+# 全選択の例：未登録・登録可能・読みが一意のものだけ
+selected = [(item["word"], item["reading"]) for item in results
+            if item["registerable"] and not item["registered"] and not item["ambiguous"]]
+# 内容を利用者が確認してから実行
+# d.register_selected(selected)
+```
+
+`registered` は無効・条件付きの登録も含み、`registerable` は登録形式の適合性、`ambiguous` は複数読みの存在を示します。複数読みは利用者が個別に選択してください。検索・プレビューは辞書を書き換えません。`search_basic` は既存のページング（200表記/ページ）と並び順を再利用します。
+
+再生時に辞書エラーで中断させたくない場合は `reading_core.correct_text_or_original(text, path, on_error=callback)` を選べます。エラー時は原文を返し、任意のコールバックに例外を通知します。従来の `correct_text` は変更せず、辞書の読み込み・補正エラーを伝えます。
 
 以下は汎用読み補正を利用するVOICEVOX接続例です。VOICEVOXは汎用部品の必須条件ではありません。
 
@@ -145,16 +164,14 @@ VOICEVOX（WAV音声を生成）
 
 ### 2. Reading Coreを入手する
 
-**Gitを使わない場合（初心者向け）：** GitHubで `v2` ブランチを選択し、緑色の **Code** → **Download ZIP** → ZIPを展開。展開した `reading-core-v2` フォルダを開き、エクスプローラーのアドレス欄に `powershell` と入力してEnterを押してください。そのフォルダを開いたPowerShellが起動します。
+**Gitを使わない場合（初心者向け）：** GitHubで `main` ブランチを選択し、緑色の **Code** → **Download ZIP** → ZIPを展開。展開した `reading-core-main` フォルダを開き、エクスプローラーのアドレス欄に `powershell` と入力してEnterを押してください。そのフォルダを開いたPowerShellが起動します。
 
 **Gitを使う場合：** PowerShellで次を実行します。
 
 ```powershell
-git clone -b v2 https://github.com/kHeavy-Boo/reading-core.git
+git clone https://github.com/kHeavy-Boo/reading-core.git
 cd reading-core
 ```
-
-> リポジトリが非公開の間は、アクセス権のない人はZIPの取得やcloneができません。公開前の案内を読んでいる場合は、公開後に試してください。
 
 ### 3. Pythonが使えるか確認する
 
@@ -341,7 +358,7 @@ python run_preview.py
 
 ## 現在の制約と公開範囲
 
-- この `v2` ブランチは**汎用型Reading Core V2**です。SKULLYNET Ver.6.1本体のコードは含みませんが、Ver.6.1側の `server/reading_core.py` がこのリポジトリの登録語を外部参照する接続処理を備えています。接続先が見つからない場合は通常のVOICEVOX読み上げに戻ります。
+- 公開 `main` は**汎用型Reading Core V2**です。SKULLYNET Ver.6.1本体のコードは含みませんが、Ver.6.1側の `server/reading_core.py` がこのリポジトリの登録語を外部参照する接続処理を備えています。接続先が見つからない場合は通常のVOICEVOX読み上げに戻ります。
 - `ReadingBridgeLab` が外部から受け取る `readings` は**1リクエストにつき読み指定1件**。複数指定は元の文章での合成へ戻します。ただし、登録済みMDから一致する複数語は同時補正できます。
 - 付属HTTP実験例の外部指定では対象語は文章中に**ちょうど1回**出現する必要があります。汎用コアとPythonから直接呼ぶ `corrected_query_many` は複数指定・複数出現に対応します。
 - 指定できる読みは**ひらがなと長音記号（ー）**です。

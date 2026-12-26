@@ -3,7 +3,8 @@ import os
 import tempfile
 import threading
 from pathlib import Path
-from basic_dictionary import plan_registration
+from basic_dictionary import plan_registration, search_vocabulary
+from reading_core import correct_text
 
 def save_dictionary(path, lines):
     """Replace the dictionary atomically and clean up temporary files."""
@@ -71,12 +72,57 @@ class Dictionary:
     def __init__(self, path):
         self.path = Path(path)
 
+    def initialize(self):
+        """Create an empty user dictionary only when the caller's path is absent."""
+        with self._lock:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                with self.path.open("x", encoding="utf-8") as output:
+                    output.write(
+                        "## 再生に適用する登録語\n"
+                        "| 表記 | 読み | 適用条件 | 備考 |\n"
+                        "| --- | --- | --- | --- |\n"
+                    )
+            except FileExistsError:
+                return False
+            return True
+
     def export(self):
         with self._lock:
             return self.path.read_text(encoding="utf-8")
 
     def list(self):
         return migration_rows(self.export())[2]
+
+    def search(self, query):
+        """Filter registered rules by literal word, reading or condition."""
+        query = query.lower()
+        return [rule for rule in self.list()
+                if any(query in value.lower() for value in rule[:3])]
+
+    def preview(self, text):
+        """Return the original and corrected text without calling any TTS."""
+        with self._lock:
+            # Unlike playback fallback, a missing dictionary is a preview error.
+            self.export()
+            converted = correct_text(text, self.path)
+        return dict(original=text, converted=converted, changed=text != converted)
+
+    def search_basic(self, path, query, offset=0, sort="standard"):
+        """Annotate read-only vocabulary candidates for caller-side selection."""
+        if not isinstance(query, str) or not query.strip() or len(query) > 200:
+            raise ValueError("Invalid search query")
+        if type(offset) is not int or not 0 <= offset <= 10_000_000:
+            raise ValueError("Invalid search offset")
+        with self._lock:
+            results, more = search_vocabulary(path, query.strip(), offset, sort)
+            registered = {row[0] for row in self.list()}
+            for item in results:
+                word, reading = item["word"], item["reading"]
+                item["registered"] = word in registered
+                item["registerable"] = (word == word.strip() and reading == reading.strip()
+                                        and validate_dictionary_fields(word, reading, "*") is None)
+        return results, more
 
     @staticmethod
     def _validate(rule):
@@ -126,6 +172,8 @@ class Dictionary:
             pairs = list(selected)
             for word, reading in pairs:
                 self._validate((word, reading, "*", ""))
+                if word != word.strip() or reading != reading.strip():
+                    raise ValueError("Surrounding whitespace in selected vocabulary")
             added, skipped = plan_registration(self.list(), pairs)
             return self._merge(added), skipped
 

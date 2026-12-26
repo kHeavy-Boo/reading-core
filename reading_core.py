@@ -18,8 +18,8 @@ class ReadingCorrection:
 
 
 def _check_reading(correction: ReadingCorrection) -> None:
-    if not correction.word or not correction.reading:
-        raise ValueError("word and reading cannot be blank")
+    if not correction.word or not correction.reading or not correction.condition:
+        raise ValueError("word, reading and condition cannot be blank")
     if not all("ぁ" <= ch <= "ゖ" or ch == "ー" for ch in correction.reading):
         raise ValueError("reading must contain only hiragana and prolonged vowel marks")
 
@@ -118,3 +118,13 @@ def apply_readings(text: str, corrections: list[ReadingCorrection]) -> str:
 
 def correct_text(text: str, md_path: str | Path = READING_MD) -> str:
     return apply_readings(text, registered_readings(text, md_path))
+
+
+def correct_text_or_original(text: str, md_path: str | Path = READING_MD, *, on_error=None) -> str:
+    """Optional playback fallback; strict correct_text remains available."""
+    try:
+        return correct_text(text, md_path)
+    except (ValueError, OSError) as error:
+        if on_error is not None:
+            on_error(error)
+        return text
